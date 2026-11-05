@@ -1,76 +1,76 @@
 {
   "name": "super-sitemap",
-  "version": "1.0.12",
-  "description": "SvelteKit sitemap focused on ease of use and making it impossible to forget to add your paths.",
-  "sideEffects": false,
+  "version": "2.0.5",
+  "description": "Sitemap library for TanStack Start and SvelteKit, focused on ease of use and making it impossible to forget to add your paths.",
+  "keywords": [
+    "react",
+    "robots.txt",
+    "seo",
+    "sitemap",
+    "sitemap generator",
+    "sitemap.xml",
+    "supersitemap",
+    "svelte",
+    "svelte kit",
+    "sveltekit",
+    "tanstack",
+    "tanstack start"
+  ],
+  "homepage": "https://github.com/jasongitmail/super-sitemap#readme",
+  "bugs": {
+    "url": "https://github.com/jasongitmail/super-sitemap/issues"
+  },
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jasongitmail/super-sitemap.git"
-  },
-  "license": "MIT",
-  "keywords": [
-    "sitemap",
-    "svelte kit",
-    "sveltekit",
-    "svelte",
-    "seo",
-    "sitemap.xml",
-    "sitemap generator",
-    "robots.txt",
-    "supersitemap"
-  ],
-  "scripts": {
-    "dev": "vite dev",
-    "build": "vite build && npm run package",
-    "preview": "vite preview",
-    "package": "svelte-kit sync && svelte-package && publint",
-    "prepublishOnly": "rm -rf dist && npm run package && npm test -- --run",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-    "test": "vitest",
-    "test:unit": "vitest",
-    "lint": "prettier --plugin-search-dir . --check . && eslint .",
-    "format": "prettier --plugin-search-dir . --write . && eslint . --fix"
-  },
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "svelte": "./dist/index.js",
-      "default": "./dist/index.js"
-    }
   },
   "files": [
     "dist",
     "!dist/**/*.test.*",
     "!dist/**/*.spec.*"
   ],
-  "peerDependencies": {
-    "svelte": ">=4.0.0 <6.0.0"
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./sveltekit": {
+      "types": "./dist/adapters/sveltekit/index.d.ts",
+      "svelte": "./dist/adapters/sveltekit/index.js",
+      "default": "./dist/adapters/sveltekit/index.js"
+    },
+    "./tanstack-start": {
+      "types": "./dist/adapters/tanstack-start/index.d.ts",
+      "default": "./dist/adapters/tanstack-start/index.js"
+    }
+  },
+  "scripts": {
+    "build": "bun run package",
+    "prepare": "npm run package",
+    "package": "rm -rf dist && tsc -p tsconfig.build.json && publint && node scripts/verify-package-output.mjs",
+    "prepublishOnly": "node scripts/verify-publish-tag.mjs && npm run package && npm test",
+    "release": "node scripts/release.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest --run",
+    "test:examples": "bun run test:examples:sveltekit && bun run test:examples:tanstack-start",
+    "test:framework-routing": "bun run test:framework-routing:sveltekit && bun run test:framework-routing:tanstack-start",
+    "test:examples:sveltekit": "(cd examples/sveltekit && bun run test)",
+    "test:examples:tanstack-start": "(cd examples/tanstack-start && bun run test)",
+    "test:framework-routing:sveltekit": "(cd examples/sveltekit && bun run test:framework-routing)",
+    "test:framework-routing:tanstack-start": "(cd examples/tanstack-start && bun run test:framework-routing)",
+    "test:watch": "vitest",
+    "lint": "oxlint .",
+    "lint:fix": "oxlint . --fix",
+    "format": "oxfmt --check .",
+    "format:fix": "oxfmt --write .",
+    "ready": "bun run lint && bun run format && bun run typecheck && bun run test && bun run test:examples"
   },
   "devDependencies": {
-    "@sveltejs/adapter-auto": "^2.1.0",
-    "@sveltejs/kit": "^1.27.2",
-    "@sveltejs/package": "^2.2.2",
-    "@typescript-eslint/eslint-plugin": "^6.9.1",
-    "@typescript-eslint/parser": "^6.9.1",
-    "eslint": "^8.52.0",
-    "eslint-config-prettier": "^8.10.0",
-    "eslint-plugin-perfectionist": "^2.2.0",
-    "eslint-plugin-svelte": "^2.34.0",
-    "eslint-plugin-tsdoc": "^0.2.17",
-    "mdsvex": "^0.11.2",
-    "msw": "^2.0.2",
-    "prettier": "^2.8.8",
-    "prettier-plugin-svelte": "^2.10.1",
+    "@types/node": "^20.0.0",
+    "oxfmt": "^0.53.0",
+    "oxlint": "^1.68.0",
     "publint": "^0.2.5",
-    "svelte": "^4.2.2",
-    "svelte-check": "^3.5.2",
-    "tslib": "^2.6.2",
     "typescript": "^5.2.2",
     "vite": "^4.5.0",
     "vitest": "^0.34.6"
-  },
-  "svelte": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "type": "module"
+  }
 }

@@ -12,3 +12,6 @@ vite.config.ts.timestamp-*
 misc
 CLAUDE.md
 .serena
+.claude/
+.tmp
+codebook.toml

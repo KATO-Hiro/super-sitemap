@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="https://github.com/user-attachments/assets/7d897ca4-a54f-4fba-91a8-549a2e61117b" alt="Svelte Super Sitemap">
+  <img src="https://raw.githubusercontent.com/jasongitmail/super-sitemap/main/docs/assets/readme-header.webp" alt="Super Sitemap">
 
-  <p>SvelteKit sitemap focused on ease of use and <br>making it impossible to forget to add your paths.</p>
+  <p>Sitemap focused on ease of use <br>and making it impossible to forget to add your paths.<br>🎉<a href="#migrating-from-v1-to-v2">NEW v2.0</a>: For TanStack Start and SvelteKit.</p>
 
   <a href="https://github.com/jasongitmail/super-sitemap/blob/main/LICENSE">
     <img alt="license badge" src="https://img.shields.io/npm/l/super-sitemap?color=limegreen">
@@ -23,37 +23,36 @@
   - [The "everything" example](#the-everything-example)
   - [Sitemap Index](#sitemap-index)
   - [Param Values](#param-values)
+  - [Keys for Param Values](#keys-for-param-values)
+  - [Route Exclusions](#route-exclusions)
   - [Optional Params](#optional-params)
   - [`processPaths()` callback](#processpaths-callback)
   - [i18n](#i18n)
-  - [Sampled URLs](#sampled-urls)
-  - [Sampled Paths](#sampled-paths)
+  - [Get Sample Paths](#get-sample-paths)
 - [Robots.txt](#robotstxt)
 - [Playwright test](#playwright-test)
-- [Tip: Querying your database for param values using SQL](#tip-querying-your-database-for-param-values-using-sql)
+- [Tip: Querying your database to get param values](#tip-querying-your-database-to-get-param-values)
 - [Example sitemap output](#example-sitemap-output)
+- [Migrating from v1 to v2](#migrating-from-v1-to-v2)
 - [Changelog](#changelog)
 
 ## Features
 
 - 🤓 Supports any rendering method.
-- 🪄 Automatically collects routes from `/src/routes` using Vite + data for route
-  parameters provided by you.
-- 🧠 Easy maintenance–accidental omission of data for parameterized routes
-  throws an error and requires the developer to either explicitly exclude the
-  route pattern or provide an array of data for that param value.
-- 👻 Exclude specific routes or patterns using regex patterns (e.g.
-  `^/dashboard.*`, paginated URLs, etc).
+- 🪄 Automatically gathers routes + data for route parameters provided by you.
+- 👻 Exclude routes via `excludeRoutePatterns` (e.g. `/^\/dashboard/`, paginated routes, etc)
+- 🧠 Easy maintenance. Accidental omission of data for a parameterized route
+  throws an error until either, a.) the route is excluded via
+  `excludeRoutePatterns`, or b.) data is provided for its param value(s).
 - 🚀 Defaults to 1h CDN cache, no browser cache.
-- 💆 Set custom headers to override [default headers](https://github.com/jasongitmail/super-sitemap/blob/main/src/lib/sitemap.ts#L142):
-  `sitemap.response({ headers: {'cache-control: 'max-age=0, s-maxage=60'} })`.
+- 💆 Set custom headers to override default headers: `sitemap.response({ headers: { 'cache-control': 'max-age=0, s-maxage=60' } })`.
 - 💡 Google, and other modern search engines, [ignore `priority` and
   `changefreq`](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap#xml)
   and use their own heuristics to determine when to crawl pages on your site. As
   such, these properties are not included by default to minimize KB size and
-  enable faster crawling. Optionally, you can enable them like so:
+  enable faster crawling. Optionally, you can enable them via:
   `sitemap.response({ defaultChangefreq: 'daily', defaultPriority: 0.7 })`.
-- 🗺️ [Sitemap indexes](#sitemap-index)
+- 🗺️ Automatic [sitemap index](#sitemap-index).
 - 🌎 [i18n](#i18n)
 - 🧪 Well tested.
 - ✨ Zero runtime dependencies.
@@ -61,11 +60,11 @@
 
 ## Installation
 
-`npm i -D super-sitemap`
+`npm i super-sitemap`
 
 or
 
-`bun add -d super-sitemap`
+`bun add super-sitemap`
 
 Then see the [Usage](#usage), [Robots.txt](#robotstxt), & [Playwright Test](#playwright-test) sections.
 
@@ -73,51 +72,159 @@ Then see the [Usage](#usage), [Robots.txt](#robotstxt), & [Playwright Test](#pla
 
 ## Basic example
 
-JavaScript:
+### TanStack Start
 
-```js
-// /src/routes/sitemap.xml/+server.js
-import * as sitemap from 'super-sitemap';
+```ts
+// /src/routes/sitemap[.]xml.ts
+import { createFileRoute } from '@tanstack/react-router';
+import { response } from 'super-sitemap/tanstack-start';
+import { getRouter } from '../router';
 
-export const GET = async () => {
-  return await sitemap.response({
-    origin: 'https://example.com',
-  });
-};
+export const Route = createFileRoute('/sitemap.xml')({
+  server: {
+    handlers: {
+      GET: () =>
+        response({
+          origin: 'https://example.com',
+          router: getRouter,
+        }),
+    },
+  },
+});
 ```
 
-TypeScript:
+### SvelteKit
 
 ```ts
 // /src/routes/sitemap.xml/+server.ts
-import * as sitemap from 'super-sitemap';
 import type { RequestHandler } from '@sveltejs/kit';
+import { response } from 'super-sitemap/sveltekit';
 
 export const GET: RequestHandler = async () => {
-  return await sitemap.response({
+  return await response({
     origin: 'https://example.com',
   });
 };
 ```
 
-Always include the `.xml` extension on your sitemap route name–e.g. `sitemap.xml`. This ensures your web server always sends the correct `application/xml` content type even if you decide to prerender your sitemap to static files.
+- Always include the `.xml` extension on your route name–e.g. `sitemap.xml`.
+  This ensures your web server sends the correct `application/xml` content type
+  even if you decide to prerender your sitemap to a static file.
+- Automatic route discovery:
+  - The SvelteKit adapter discovers routes using Vite's `import.meta.glob`.
+  - The TanStack Start adapter discovers routes via TanStack Start's official
+    `getRouter`, which is derived from its generated route manifest file. This means
+    that _all_ TanStack Start routing methods are fully supported: file-based
+    routing, code-based routing, or virtual file routes.
+- For all frameworks: server-only routes are excluded automatically and do not
+  need to be listed in your route exclusions.
 
 ## The "everything" example
 
-_**All aspects of the below example are optional, except for `origin` and
-`paramValues` to provide data for parameterized routes.**_
+_All config properties shown here are optional, except for `origin` and
+`paramValues` to provide data for parameterized routes._
 
-JavaScript:
+<details>
+<summary>TanStack Start example</summary>
 
-```js
-// /src/routes/sitemap.xml/+server.js
-import * as sitemap from 'super-sitemap';
+```ts
+// /src/routes/sitemap[.]xml.ts
+import { createFileRoute } from '@tanstack/react-router';
+import * as blog from '../lib/data/blog';
+import * as sitemap from 'super-sitemap/tanstack-start';
+import { getRouter } from '../router';
+
+export const Route = createFileRoute('/sitemap.xml')({
+  server: {
+    handlers: {
+      GET: async () => {
+        // Get data for parameterized routes however you need to; this is only
+        // an example.
+        let blogSlugs, blogTags;
+        try {
+          [blogSlugs, blogTags] = await Promise.all([blog.getSlugs(), blog.getTags()]);
+        } catch (err) {
+          throw new Error('Could not load data for param values.');
+        }
+
+        return await sitemap.response({
+          origin: 'https://example.com',
+          router: getRouter,
+          locales: {
+            default: 'en',
+            alternates: ['de', 'pt-br'],
+          },
+          excludeRoutePatterns: [
+            /^\/dashboard/, // i.e. routes starting with `/dashboard`
+            /\{\-\$page\}/, // i.e. route keys containing `{-$page}`–e.g. `/blog/{-$page}`
+            /^\/admin(?:$|\/)/, // i.e. routes within an admin section
+          ],
+          paramValues: {
+            // paramValues can be a 1D array of strings
+            '/blog/$slug': blogSlugs, // e.g. ['hello-world', 'another-post']
+            '/blog/tag/$tag': blogTags, // e.g. ['red', 'green', 'blue']
+
+            // Or a 2D array of strings
+            '/campsites/$country/$state': [
+              ['usa', 'new-york'],
+              ['usa', 'california'],
+              ['canada', 'toronto'],
+            ],
+
+            // Or an array of ParamValue objects
+            '/athlete-rankings/$country/$state': [
+              {
+                values: ['usa', 'new-york'], // required
+                lastmod: '2025-01-01T00:00:00Z', // optional
+                changefreq: 'daily', // optional
+                priority: 0.5, // optional
+              },
+              {
+                values: ['usa', 'california'],
+                lastmod: '2025-01-01T00:00:00Z',
+                changefreq: 'daily',
+                priority: 0.5,
+              },
+            ],
+          },
+          headers: {
+            'custom-header': 'foo', // case insensitive; xml content type & 1h CDN cache headers are included by default
+          },
+          additionalPaths: [
+            '/foo.pdf', // for example, to a file in your public dir
+          ],
+          defaultChangefreq: 'daily',
+          defaultPriority: 0.7,
+          sort: 'alpha', // default is false; 'alpha' sorts paths alphabetically.
+          processPaths: (paths) => {
+            // Optional callback to allow arbitrary processing of your path objects. See the
+            // processPaths() section of the README.
+            return paths;
+          },
+        });
+      },
+    },
+  },
+});
+```
+
+</details>
+
+<details>
+<summary>SvelteKit example</summary>
+
+```ts
+// /src/routes/sitemap.xml/+server.ts
+import { error } from '@sveltejs/kit';
+import type { RequestHandler } from '@sveltejs/kit';
 import * as blog from '$lib/data/blog';
+import * as sitemap from 'super-sitemap/sveltekit';
 
 export const prerender = true; // optional
 
-export const GET = async () => {
-  // Get data for parameterized routes however you need to; this is only an example.
+export const GET: RequestHandler = async () => {
+  // Get data for parameterized routes however you need to; this is only an
+  // example.
   let blogSlugs, blogTags;
   try {
     [blogSlugs, blogTags] = await Promise.all([blog.getSlugs(), blog.getTags()]);
@@ -127,10 +234,14 @@ export const GET = async () => {
 
   return await sitemap.response({
     origin: 'https://example.com',
+    locales: {
+      default: 'en',
+      alternates: ['de', 'pt-br'],
+    },
     excludeRoutePatterns: [
-      '^/dashboard.*', // i.e. routes starting with `/dashboard`
-      '.*\\[page=integer\\].*', // i.e. routes containing `[page=integer]`–e.g. `/blog/2`
-      '.*\\(authenticated\\).*', // i.e. routes within a group
+      /^\/dashboard/, // i.e. routes starting with `/dashboard`
+      /\[page=integer\]/, // i.e. route keys containing `[page=integer]`–e.g. `/blog/[page=integer]`
+      /\(authenticated\)/, // i.e. routes within a group
     ],
     paramValues: {
       // paramValues can be a 1D array of strings
@@ -161,14 +272,14 @@ export const GET = async () => {
       ],
     },
     headers: {
-      'custom-header': 'foo', // case insensitive; xml content type & 1h CDN cache by default
+      'custom-header': 'foo', // case insensitive; xml content type & 1h CDN cache headers are included by default
     },
     additionalPaths: [
       '/foo.pdf', // for example, to a file in your static dir
     ],
     defaultChangefreq: 'daily',
     defaultPriority: 0.7,
-    sort: 'alpha', // default is false; 'alpha' sorts all paths alphabetically.
+    sort: 'alpha', // default is false; 'alpha' sorts paths alphabetically.
     processPaths: (paths) => {
       // Optional callback to allow arbitrary processing of your path objects. See the
       // processPaths() section of the README.
@@ -178,159 +289,124 @@ export const GET = async () => {
 };
 ```
 
-TypeScript:
-
-```ts
-// /src/routes/sitemap.xml/+server.ts
-import type { RequestHandler } from '@sveltejs/kit';
-import * as sitemap from 'super-sitemap';
-import * as blog from '$lib/data/blog';
-
-export const prerender = true; // optional
-
-export const GET: RequestHandler = async () => {
-  // Get data for parameterized routes however you need to; this is only an example.
-  let blogSlugs, blogTags;
-  try {
-    [blogSlugs, blogTags] = await Promise.all([blog.getSlugs(), blog.getTags()]);
-  } catch (err) {
-    throw error(500, 'Could not load data for param values.');
-  }
-
-  return await sitemap.response({
-    origin: 'https://example.com',
-    excludeRoutePatterns: [
-      '^/dashboard.*', // i.e. routes starting with `/dashboard`
-      '.*\\[page=integer\\].*', // i.e. routes containing `[page=integer]`–e.g. `/blog/2`
-      '.*\\(authenticated\\).*', // i.e. routes within a group
-    ],
-    paramValues: {
-      // paramValues can be a 1D array of strings
-      '/blog/[slug]': blogSlugs, // e.g. ['hello-world', 'another-post']
-      '/blog/tag/[tag]': blogTags, // e.g. ['red', 'green', 'blue']
-
-      // Or a 2D array of strings
-      '/campsites/[country]/[state]': [
-        ['usa', 'new-york'],
-        ['usa', 'california'],
-        ['canada', 'toronto'],
-      ],
-
-      // Or an array of ParamValue objects
-      '/athlete-rankings/[country]/[state]': [
-        {
-          values: ['usa', 'new-york'], // required
-          lastmod: '2025-01-01T00:00:00Z', // optional
-          changefreq: 'daily', // optional
-          priority: 0.5, // optional
-        },
-        {
-          values: ['usa', 'california'],
-          lastmod: '2025-01-01T00:00:00Z',
-          changefreq: 'daily',
-          priority: 0.5,
-        },
-      ],
-    },
-    headers: {
-      'custom-header': 'foo', // case insensitive; xml content type & 1h CDN cache by default
-    },
-    additionalPaths: [
-      '/foo.pdf', // for example, to a file in your static dir
-    ],
-    defaultChangefreq: 'daily',
-    defaultPriority: 0.7,
-    sort: 'alpha', // default is false; 'alpha' sorts all paths alphabetically.
-    processPaths: (paths: sitemap.PathObj[]) => {
-      // Optional callback to allow arbitrary processing of your path objects. See the
-      // processPaths() section of the README.
-      return paths;
-    },
-  });
-};
-```
+</details>
 
 ## Sitemap Index
 
-_**You only need to enable or read this if you will have >=50,000 URLs in your sitemap, which is the number
-recommended by Google.**_
+_**You only need to read and enable if you have >50,000 URLs in your sitemap, which is the number
+recommended by [sitemaps.org](https://www.sitemaps.org/protocol.html).**_
 
-You can enable sitemap index support with just two changes:
+You can enable sitemap index support with just two changes.
 
-1. Rename your route to `sitemap[[page]].xml`
-2. Pass the page param via your sitemap config
-
-JavaScript:
-
-```js
-// /src/routes/sitemap[[page]].xml/+server.js
-import * as sitemap from 'super-sitemap';
-
-export const GET = async ({ params }) => {
-  return await sitemap.response({
-    origin: 'https://example.com',
-    page: params.page,
-    // maxPerPage: 45_000 // optional; defaults to 50_000
-  });
-};
-```
-
-TypeScript:
-
-```ts
-// /src/routes/sitemap[[page]].xml/+server.ts
-import * as sitemap from 'super-sitemap';
-import type { RequestHandler } from '@sveltejs/kit';
-
-export const GET: RequestHandler = async ({ params }) => {
-  return await sitemap.response({
-    origin: 'https://example.com',
-    page: params.page,
-    // maxPerPage: 45_000 // optional; defaults to 50_000
-  });
-};
-```
-
-**Feel free to always set up your sitemap as a sitemap index, given it will work optimally whether you
-have few or many URLs.**
-
-Your `sitemap.xml` route will now return a regular sitemap when your sitemap's total URLs is less than or equal
-to `maxPerPage` (defaults to 50,000 per the [sitemap
-protocol](https://www.sitemaps.org/protocol.html)) or it will contain a sitemap index when exceeding
-`maxPerPage`.
-
-The sitemap index will contain links to `sitemap1.xml`, `sitemap2.xml`, etc, which contain your
-paginated URLs automatically.
-
-```xml
-<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <sitemap>
-    <loc>https://example.com/sitemap1.xml</loc>
-  </sitemap>
-  <sitemap>
-    <loc>https://example.com/sitemap2.xml</loc>
-  </sitemap>
-  <sitemap>
-    <loc>https://example.com/sitemap3.xml</loc>
-  </sitemap>
-</sitemapindex>
-```
+See the [Sitemap Index docs](./docs/readme-details/sitemap-index.md).
 
 ## Param Values
 
-When specifying values for the params of your parameterized routes,
-you can use any of the following types:
-`string[]`, `string[][]`, or `ParamValue[]`.
+Routes that contain parameters need to have their values defined. You can
+provide these values as: `string[]`, `string[][]`, or
+[`ParamValue[]`](./src/core/internal/types.ts).
 
-Example:
+<details>
+<summary>TanStack Start example</summary>
 
 ```ts
 paramValues: {
-  '/blog/[slug]': ['hello-world', 'another-post']
+  // Required params use TanStack's `$param` syntax.
+  '/blog/$slug': ['hello-world', 'another-post'],
+
+  // Optional params use TanStack's `{-$param}` syntax.
+  '/products/{-$category}': ['shoes', 'shirts'],
+
+  // Multiple params use a 2D array, matched positionally.
+  '/campsites/$country/$state': [
+    ['usa', 'colorado'],
+    ['canada', 'toronto'],
+  ],
+
+  // Splat/rest params use TanStack's bare `$` segment.
+  '/docs/$': ['intro/getting-started'],
+
+  // Keep locale segments in the key, but omit locale values from the value
+  // array because locale values are specified once at the config level.
+  '/$locale/blog/$slug': ['hello-world'],
+  '/{-$locale}/docs/$slug': ['intro'],
+
+  // Pathless layout segments and route group directories are omitted from keys.
+  // For example, `/_layout/(dashboard)/users/$id` is keyed as:
+  '/users/$id': ['42'],
+
+  // Optional params expand into route variants. The base route (`/foo`)
+  // needs no values, but dynamic variants need values unless excluded. For
+  // multiple optional params, provide values for each emitted dynamic variant
+  // that you keep.
+  '/foo/{-$paramA}': ['foo', 'bar'],
+  '/foo/{-$paramA}/{-$paramB}': [
+    ['foo', 'one'],
+    ['bar', 'two'],
+  ],
+
+  // If you need per-entry metadata, use ParamValue objects.
+  '/athlete-rankings/$country/$state': [
+    {
+      values: ['usa', 'new-york'], // required
+      lastmod: '2025-01-01T00:00:00Z', // optional
+      changefreq: 'daily', // optional
+      priority: 0.5, // optional
+    },
+    {
+      values: ['usa', 'california'],
+      lastmod: '2025-01-01T01:16:52Z',
+      changefreq: 'daily',
+      priority: 0.5,
+    },
+  ],
+},
+```
+
+</details>
+
+<details>
+<summary>SvelteKit example</summary>
+
+```ts
+paramValues: {
+  // Required params use SvelteKit's `[param]` syntax.
+  '/blog/[slug]': ['hello-world', 'another-post'],
+
+  // Optional params use SvelteKit's `[[param]]` syntax.
+  '/products/[[category]]': ['shoes', 'shirts'],
+
+  // Matcher params preserve the matcher name in the key.
+  '/blog/[page=integer]': ['2', '3'],
+  '/archive/[[year=integer]]': ['2024', '2025'],
+
+  // Multiple params use a 2D array, matched positionally.
   '/campsites/[country]/[state]': [
     ['usa', 'colorado'],
-    ['canada', 'toronto']
+    ['canada', 'toronto'],
   ],
+
+  // Rest params use SvelteKit's `[...rest]` syntax.
+  '/docs/[...rest]': ['intro/getting-started'],
+
+  // Keep locale segments in the key, but omit locale values from the value
+  // array because locale values are specified once at the config level.
+  '/[[locale]]/blog/[slug]': ['hello-world'],
+  '/[locale]/docs/[slug]': ['intro'],
+
+  // Route groups are omitted from keys.
+  // For example, `/(dashboard)/users/[id]` is keyed as:
+  '/users/[id]': ['42'],
+
+  // Optional params expand into route variants. The base route (`/foo`)
+  // needs no values, but dynamic variants need values unless excluded.
+  '/foo/[[paramA]]': ['foo', 'bar'],
+  '/foo/[[paramA]]/[[paramB]]': [
+    ['foo', 'one'],
+    ['bar', 'two'],
+  ],
+
+  // If you need per-entry metadata, use ParamValue objects.
   '/athlete-rankings/[country]/[state]': [
     {
       values: ['usa', 'new-york'], // required
@@ -348,340 +424,99 @@ paramValues: {
 },
 ```
 
-If any of the optional properties of `ParamValue` are not provided, the sitemap will use the default
-value. If a default value is not defined, the property will be excluded from that sitemap entry.
+</details>
+
+## Keys for Param Values
+
+Keys in the `paramValues` object must match Super Sitemap's expected syntax.
+
+<details>
+<summary>View allowed keys</summary>
+
+| Route feature                        | TanStack Start key                                                                                  | SvelteKit key                                                                                       |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Required param                       | `'/blog/$slug'`                                                                                     | `'/blog/[slug]'`                                                                                    |
+| Optional param                       | `'/products/{-$category}'`                                                                          | `'/products/[[category]]'`                                                                          |
+| Required params (2+)                 | `'/campsites/$country/$state'`                                                                      | `'/campsites/[country]/[state]'`                                                                    |
+| Optional params (2+)                 | On disk: `/foo/{-$paramA}/{-$paramB}`<br>Use: `'/foo/{-$paramA}'`<br>`'/foo/{-$paramA}/{-$paramB}'` | On disk: `/foo/[[paramA]]/[[paramB]]`<br>Use: `'/foo/[[paramA]]'`<br>`'/foo/[[paramA]]/[[paramB]]'` |
+| Splat / rest param                   | `'/docs/$'`                                                                                         | `'/docs/[...rest]'`                                                                                 |
+| Param matcher                        | (No equivalent)                                                                                     | `'/blog/[page=integer]'`                                                                            |
+| Optional matcher                     | (No equivalent)                                                                                     | `'/archive/[[year=integer]]'`                                                                       |
+| Route groups are omitted             | On disk: `/(dashboard)/users/$id`<br>Use: `'/users/$id'`                                            | On disk: `/(dashboard)/users/[id]`<br>Use: `'/users/[id]'`                                          |
+| Pathless layout segments are omitted | On disk: `/_layout/users/$id`<br>Use: `'/users/$id'`                                                | (No equivalent)                                                                                     |
+| Optional locale param                | `'/{-$locale}/blog/$slug'`                                                                          | `'/[[locale]]/blog/[slug]'`                                                                         |
+| Required locale param                | `'/$locale/docs/$slug'`                                                                             | `'/[locale]/docs/[slug]'`                                                                           |
+
+</details>
+
+**Syntax differs between framework adapters (TanStack Start, SvelteKit)**, a.) to
+support framework-specific features (like SvelteKit's param matchers or TanStack
+Start's pathless layout segments), and b.) to remain close to how each framework
+defines its routes.
+
+If in doubt, call your sitemap route in a test. For prerendered sitemaps, also
+build your app. You'll see errors for any keys that are missing or don't match
+what Super Sitemap expects, so you can correct them.
+
+## Route Exclusions
+
+Use `excludeRoutePatterns` to remove routes before paths are generated.
+
+`excludeRoutePatterns` matches against route keys, which are the same keys used by
+`paramValues`; see [Keys for Param Values](#keys-for-param-values).
+
+```ts
+excludeRoutePatterns: [/^\/dashboard(?:$|\/)/],
+```
+
+This excludes `/dashboard` and any route below it, like `/dashboard/settings`.
+
+Routing organization segments, like pathless layout segments and route groups,
+are not present in route keys and cannot be matched against.
 
 ## Optional Params
 
-_**You only need to read this if you want to understand how super sitemap handles optional params and why.**_
+_**You only need to read this if you want to understand how Super Sitemap
+handles optional params and why.**_
 
-SvelteKit allows you to create a route with one or more optional parameters like this:
+Optional params expand into route variants. Super Sitemap will include each path
+variation and will require you to either exclude those route patterns using
+`excludeRoutePatterns` or provide param values for them using `paramValues`,
+within your sitemap config object.
 
-```text
-src/
-  routes/
-    something/
-      [[paramA]]/
-        [[paramB]]/
-          +page.svelte
-          +page.ts
-```
-
-Your app would then respond to HTTP requests for all of the following:
-
-- `/something`
-- `/something/foo`
-- `/something/foo/bar`
-
-Consequently, Super Sitemap will include all such path variations in your
-sitemap and will require you to either exclude these using `excludeRoutePatterns` or
-provide param values for them using `paramValues`, within your sitemap
-config object.
-
-### For example:
-
-- `/something` will exist in your sitemap unless excluded with a pattern of
-  `/something$`.
-- `/something/[[paramA]]` must be either excluded using an `excludeRoutePattern` of
-  `.*/something/\\[\\[paramA\\]\\]$` _or_ appear within your config's
-  `paramValues` like this: `'/something/[[paramA]]': ['foo', 'foo2', 'foo3']`.
-- And `/something/[[paramA]]/[[paramB]]` must be either excluded using an
-  `excludeRoutePattern` of `.*/something/\\[\\[paramA\\]\\]/\\[\\[paramB\\]\\]$` _or_
-  appear within your config's `paramValues` like this: `'/something/[[paramA]]/[[paramB]]':
-[['foo','bar'], ['foo2','bar2'], ['foo3','bar3']]`.
-
-Alternatively, you can exclude ALL versions of this route by providing a single
-regex pattern within `excludeRoutePatterns` that matches all of them, such as
-`/something`; notice this do NOT end with a `$`, thereby allowing this pattern
-to match all 3 versions of this route.
-
-If you plan to mix and match use of `excludeRoutePatterns` and `paramValues` for a
-given route that contains optional params, terminate all of your
-`excludeRoutePatterns` for that route with `$`, to target only the specific desired
-versions of that route.
+See the [Optional Params docs](./docs/readme-details/optional-params.md) to
+learn more.
 
 ## processPaths() callback
 
-_**The `processPaths()` callback is powerful, but rarely needed.**_
+The `processPaths()` callback is powerful, but rarely needed.
 
-It allows you to arbitrarily process the path objects for your site before they become XML, with the
-only requirement that your callback function must return the expected type of
-[`PathObj[]`](https://github.com/jasongitmail/super-sitemap/blob/main/src/lib/sitemap.ts#L34).
+It allows you to arbitrarily process the path objects for your site before they become XML.
 
-This can be useful to do something bespoke that would not otherwise be possible. For example:
-
-1. Excluding a specific path, when `excludeRoutePatterns` based on the _route
-   pattern_ would be too broad. (For example, you might want to exclude a path
-   when you have not yet translated its content into one or more of your site’s
-   supported languages; e.g. to exclude only `/zh/about`, but retain all others
-   like `/about`, `/es/about`, etc.)
-2. Adding a trailing slash to URLs (not a recommended style, but possible).
-3. Appending paths from an external sitemap, like from a hosted headless blog
-   backend. However, you can also accomplish this by providing these within the
-   `additionalPaths` array in your super sitemap config, which is a more concise approach.
-
-`processPaths()` runs after all paths have been generated for your site, but prior to de-duplication
-of paths based on unique path names, sorting (if enabled by your config), and creation of XML.
-
-Note that `processPaths()` is intentionally NOT async. This design decision is
-to encourage a consistent pattern within the sitemap request handler where all HTTP
-requests, including any to fetch param values from a database, [occur
-together using `Promise.all()`](<https://github.com/jasongitmail/super-sitemap/blob/main/src/routes/(public)/%5B%5Blang%5D%5D/sitemap%5B%5Bpage%5D%5D.xml/%2Bserver.ts#L14-L20>), for best performance and consistent code pattern
-among super sitemap users for best DX.
-
-### Example code - to remove specific paths
-
-```ts
-return await sitemap.response({
-  // ...
-  processPaths: (paths: sitemap.PathObj[]) => {
-    const pathsToExclude = ['/zh/about', '/de/team'];
-    return paths.filter(({ path }) => !pathsToExclude.includes(path));
-  },
-});
-```
-
-Note: If using `excludeRoutePatterns`–which matches again the _route_ pattern–would
-be sufficient for your needs, you should prefer it for performance reasons. This
-is because a site will have fewer routes than paths, consequently route-based
-exclusions are more performant than path-based exclusions. Although, the
-difference will be inconsequential in virtually all cases, unless you have a
-very large number of excluded paths and many millions of generated paths to
-search within.
-
-### Example code - to add trailing slashes
-
-```ts
-return await sitemap.response({
-  // ...
-  processPaths: (paths: sitemap.PathObj[]) => {
-    // Add trailing slashes to all paths. (This is just an example and not
-    // actually recommended. Using SvelteKit's default of no trailing slash is
-    // preferable because it provides consistency among all possible paths,
-    // even files like `/foo.pdf`.)
-    return paths.map(({ path, alternates, ...rest }) => {
-      const rtrn = { path: path === '/' ? path : `${path}/`, ...rest };
-
-      if (alternates) {
-        rtrn.alternates = alternates.map((alternate: sitemap.Alternate) => ({
-          ...alternate,
-          path: alternate.path === '/' ? alternate.path : `${alternate.path}/`,
-        }));
-      }
-
-      return rtrn;
-    });
-  },
-});
-```
+See the [Process Paths docs](./docs/readme-details/process-paths.md).
 
 ## i18n
 
 Super Sitemap supports [multilingual site
-annotations](https://developers.google.com/search/blog/2012/05/multilingual-and-multinational-site)
-within your sitemap. This allows search engines to be aware of alternate
+annotations](https://developers.google.com/search/blog/2012/05/multilingual-and-multinational-site). This allows search engines to be aware of alternate
 language versions of your pages.
 
-### Set up
+See the [i18n docs](./docs/readme-details/i18n.md).
 
-1. Create a directory named `[[lang]]` at `src/routes/[[lang]]`. Place any
-   routes that you intend to translate inside here.
+## Get Sample Paths
 
-   - **This parameter must be named `lang`.**
-   - This parameter can specify a [param
-     matcher](https://kit.svelte.dev/docs/advanced-routing#matching), if
-     desired. For example: `src/routes/(public)/[[lang=lang]]`, when you defined
-     a param matcher at `src/params/lang.js`. The param matcher can have any
-     name as long as it uses only lowercase letters.
-   - This directory can be located within a route group, if desired, e.g.
-     `src/routes/(public)/[[lang]]`.
-   - Advanced: If you want to _require_ a language parameter as part of _all_
-     your urls, use single square brackets like `src/routes/[lang]` or
-     `src/routes/[lang=lang]`. Importantly, **if you take this approach, you
-     should redirect your index route (`/`) to one of your language-specific
-     index paths (e.g. `/en`, `/es`, etc)**, because a root url of `/` will not be
-     included in the sitemap when you have _required_ the language param to
-     exist. (The remainder of these docs will assume you are using an
-     _optional_ lang parameter.)
+`getSamplePaths()` is useful when you want one visitable path for each public route shape, usually for testing or monitoring purposes.
 
-2. Within your `sitemap.xml` route, update your Super Sitemap config object to
-   add a `lang` property specifying your desired languages.
-
-   ```js
-   lang: {
-     default: 'en',           // e.g. /about
-     alternates: ['zh', 'de'] // e.g. /zh/about, /de/about
-   }
-   ```
-
-   The default language will not appear in your URLs (e.g. `/about`). Alternate
-   languages will appear as part of the URLs within your sitemap (e.g.
-   `/zh/about`, `/de/about`).
-
-   These language properties accept any string value, but choose a valid
-   language code. They will appear in two places: 1.) as a slug within your
-   paths (e.g. `/zh/about`), and 2.) as `hreflang` attributes within the sitemap
-   output.
-
-   Note: If you used a _required_ lang param (e.g. `[lang]`), you can set
-   _any_ of your desired languages as the `default` and the rest as the `alternates`; they will _all_ be
-   processed in the same way though.
-
-3. Within your `sitemap.xml` route again, update your Super Sitemap config
-   object's `paramValues` to prepend `/[[lang]]` (or `/[[lang=lang]]`, `[lang]`, etc–whatever you used earlier) onto the property names of all routes you moved
-   into your `/src/routes/[[lang]]` directory, e.g.:
-
-   ```js
-   paramValues: {
-     '/[[lang]]/blog/[slug]': ['hello-world', 'post-2'], // was '/blog/[slug]'
-     '/[[lang]]/campsites/[country]/[state]': [ // was '/campsites/[country]/[state]'
-       ['usa', 'new-york'],
-       ['canada', 'toronto'],
-     ],
-   },
-   ```
-
-### Example
-
-1. Create `/src/routes/[[lang]]/about/+page.svelte` with any content.
-2. Assuming you have a [basic sitemap](#basic-example) set up at
-   `/src/routes/sitemap.xml/+server.ts`, add a `lang` property to your sitemap's
-   config object, as described in Step 2 in the previous section.
-3. Your `sitemap.xml` will then include the following:
-
-```xml
-  ...
-  <url>
-    <loc>https://example.com/about</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://example.com/about" />
-    <xhtml:link rel="alternate" hreflang="zh" href="https://example.com/zh/about" />
-    <xhtml:link rel="alternate" hreflang="de" href="https://example.com/de/about" />
-  </url>
-  <url>
-    <loc>https://example.com/de/about</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://example.com/about" />
-    <xhtml:link rel="alternate" hreflang="zh" href="https://example.com/zh/about" />
-    <xhtml:link rel="alternate" hreflang="de" href="https://example.com/de/about" />
-  </url>
-  <url>
-    <loc>https://example.com/zh/about</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://example.com/about" />
-    <xhtml:link rel="alternate" hreflang="zh" href="https://example.com/zh/about" />
-    <xhtml:link rel="alternate" hreflang="de" href="https://example.com/de/about" />
-  </url>
-  ...
-```
-
-### Note on i18n
-
-- Super Sitemap handles creation of URLs within your sitemap, but it is
-_not_ an i18n library.
-
-You need a separate i18n library to translate strings within your app. Just
-ensure the library you choose allows a similar URL pattern as described here,
-with a default language (e.g. `/about`) and lang slugs for alternate languages
-(e.g. `/zh/about`, `/de/about`).
-
-- Using [Paraglide](https://github.com/opral/paraglide-js)? See the [example code here](https://github.com/jasongitmail/super-sitemap/issues/24#issuecomment-2813870191) if you use Paraglide to localize path names on your site.
-
-### Q&A on i18n
-
-- **What about translated paths like `/about` (English), `/acerca` (Spanish), `/uber` (German)?**
-
-  Realistically, this would break the route patterns and assumptions that Super
-  Sitemap relies on to identify your routes, to know what language to use, and
-  to build the sitemap. "Never say never", but there are no plans to support this.
-
-## Sampled URLs
-
-_**`sampledUrls()` is an optional utility to be used in your Playwright tests. You do not need to read this if just getting started.**_
-
-Sampled URLs provides a utility to obtain a sample URL for each unique route on your site–i.e.:
-
-1.  the URL for every static route (e.g. `/`, `/about`, `/pricing`, etc.), and
-2.  one URL for each parameterized route (e.g. `/blog/[slug]`)
-
-This can be helpful for writing functional tests, performing SEO analyses of your public pages, &
-similar.
-
-This data is generated by analyzing your site's `sitemap.xml`, so keep in mind that it will not
-contain any URLs excluded by `excludeRoutePatterns` in your sitemap config.
-
-```js
-import { sampledUrls } from 'super-sitemap';
-
-const urls = await sampledUrls('http://localhost:5173/sitemap.xml');
-// [
-//   'http://localhost:5173/',
-//   'http://localhost:5173/about',
-//   'http://localhost:5173/pricing',
-//   'http://localhost:5173/features',
-//   'http://localhost:5173/login',
-//   'http://localhost:5173/signup',
-//   'http://localhost:5173/blog',
-//   'http://localhost:5173/blog/hello-world',
-//   'http://localhost:5173/blog/tag/red',
-// ]
-```
-
-### Limitations
-
-1. Result URLs will not include any `additionalPaths` from your sitemap config because it's
-   impossible to identify those by a pattern given only your routes and `sitemap.xml` as inputs.
-2. `sampledUrls()` does not distinguish between routes that differ only due to a pattern matcher.
-   For example, `/foo/[foo]` and `/foo/[foo=integer]` will evaluated as `/foo/[foo]` and one sample
-   URL will be returned.
-
-### Designed as a testing utility
-
-Both `sampledUrls()` and `sampledPaths()` are intended as utilities for use
-within your Playwright tests. Their design aims for developer convenience (i.e.
-no need to set up a 2nd sitemap config), not for performance, and they require a
-runtime with access to the file system like Node, to read your `/src/routes`. In
-other words, use for testing, not as a data source for production.
-
-You can use it in a Playwright test like below, then you'll have `sampledPublicPaths` available to use within your tests in this file.
-
-```js
-// foo.test.js
-import { expect, test } from '@playwright/test';
-import { sampledPaths } from 'super-sitemap';
-
-let sampledPublicPaths = [];
-try {
-  sampledPublicPaths = await sampledPaths('http://localhost:4173/sitemap.xml');
-} catch (err) {
-  console.error('Error:', err);
-}
-
-// ...
-```
-
-## Sampled Paths
-
-Same as [Sampled URLs](#sampled-urls), except it returns paths.
-
-```js
-import { sampledPaths } from 'super-sitemap';
-
-const urls = await sampledPaths('http://localhost:5173/sitemap.xml');
-// [
-//   '/about',
-//   '/pricing',
-//   '/features',
-//   '/login',
-//   '/signup',
-//   '/blog',
-//   '/blog/hello-world',
-//   '/blog/tag/red',
-// ]
-```
+See the [Get Sample Paths docs](./docs/readme-details/sample-paths.md).
 
 ## Robots.txt
 
-It's important to create a `robots.txt` so search engines know where to find your sitemap.
+Create a `robots.txt` so search engines know where to find your sitemap.
 
-You can create it at `/static/robots.txt`:
+Create it at:
+
+- SvelteKit: `/static/robots.txt`
+- TanStack Start: `/public/robots.txt`
 
 ```text
 User-agent: *
@@ -690,41 +525,17 @@ Allow: /
 Sitemap: https://example.com/sitemap.xml
 ```
 
-Or, at `/src/routes/robots.txt/+server.ts`, if you have defined `PUBLIC_ORIGIN` within your
-project's `.env` and want to access it:
-
-```ts
-import * as env from '$env/static/public';
-
-export const prerender = true;
-
-export async function GET(): Promise<Response> {
-  // prettier-ignore
-  const body = [
-    'User-agent: *',
-    'Allow: /',
-    '',
-    `Sitemap: ${env.PUBLIC_ORIGIN}/sitemap.xml`
-  ].join('\n').trim();
-
-  const headers = {
-    'Content-Type': 'text/plain',
-  };
-
-  return new Response(body, { headers });
-}
-```
-
 ## Playwright Test
 
-It's recommended to add a Playwright test that calls your sitemap.
+It's recommended to set up an e2e test, like Playwright, that calls your sitemap route.
 
-For pre-rendered sitemaps, you'll receive an error _at build time_ if your data param values are
-misconfigured. But for non-prerendered sitemaps, your data is loaded when the sitemap is loaded, and
-consequently a functional test is more important to confirm you have not misconfigured data for your
-param values.
+Why? For _pre-rendered_ sitemaps, `paramValues` are loaded _at build time_, so
+misconfigurations fail during the build. But for _non-prerendered_ sitemaps,
+`paramValues` are loaded _at runtime_, so a functional test is necessary to
+catch configuration mistakes before deployment.
 
-Feel free to use or adapt this example test:
+<details>
+  <summary>Playwright example</summary>
 
 ```js
 // /src/tests/sitemap.test.js
@@ -758,47 +569,42 @@ test('/sitemap.xml is valid', async ({ page }) => {
 });
 ```
 
-## Tip: Querying your database for param values using SQL
+</details>
 
-As a helpful tip, below are a few examples demonstrating how to query an SQL
-database to obtain data to provide as `paramValues` for your routes:
+## Tip: Querying your database to get param values
+
+Examples of how to query an SQL database to obtain data to provide as
+`paramValues` for your routes:
 
 ```SQL
 -- Route: /blog/[slug]
 SELECT slug FROM blog_posts WHERE status = 'published';
 
--- Route: /blog/category/[category]
+-- Route: /blog/tag/[tag]
 SELECT DISTINCT LOWER(category) FROM blog_posts WHERE status = 'published';
 
 -- Route: /campsites/[country]/[state]
 SELECT DISTINCT LOWER(country), LOWER(state) FROM campsites;
 ```
 
-Using `DISTINCT` will prevent duplicates in your result set. Use this when your
+Using `DISTINCT` prevents duplicates in your result set. Use this when your
 table could contain multiple rows with the same params, like in the 2nd and 3rd
-examples. This will be the case for routes that show a list of items.
+examples.
 
-Then if your result is an array of objects, convert into an array of arrays of
-string values:
+Convert the result into a [supported param value type](#param-values). This example uses a 2D array:
 
 ```js
 const arrayOfArrays = resultFromDB.map((row) => Object.values(row));
 // [['usa','new-york'],['usa', 'california']]
 ```
 
-That's it.
+Then provide these values within your sitemap config's `paramValues` object for
+the appropriate route.
 
-Going in the other direction, i.e. when loading data for a component for your
-UI, your database query should typically lowercase both the URL param and value
-in the database during comparison–e.g.:
+## Example sitemap output
 
-```sql
--- Obviously, remember to escape your `params.slug` values to prevent SQL injection.
-SELECT * FROM campsites WHERE LOWER(country) = LOWER(params.country) AND LOWER(state) = LOWER(params.state) LIMIT 10;
-```
-
-<details id="example-sitemap-output">
-  <summary><h2>Example sitemap output</h2></summary>
+<details>
+  <summary>Click to expand</summary>
 
 ```xml
   <urlset
@@ -806,92 +612,92 @@ SELECT * FROM campsites WHERE LOWER(country) = LOWER(params.country) AND LOWER(s
     xmlns:xhtml="http://www.w3.org/1999/xhtml"
   >
     <url>
-        <loc>https://example/</loc>
+        <loc>https://example.com/</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/about</loc>
+        <loc>https://example.com/about</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/blog</loc>
+        <loc>https://example.com/blog</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/login</loc>
+        <loc>https://example.com/login</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/pricing</loc>
+        <loc>https://example.com/pricing</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/privacy</loc>
+        <loc>https://example.com/privacy</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/signup</loc>
+        <loc>https://example.com/signup</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/support</loc>
+        <loc>https://example.com/support</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/terms</loc>
+        <loc>https://example.com/terms</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/blog/hello-world</loc>
+        <loc>https://example.com/blog/hello-world</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/blog/another-post</loc>
+        <loc>https://example.com/blog/another-post</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/blog/tag/red</loc>
+        <loc>https://example.com/blog/tag/red</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/blog/tag/green</loc>
+        <loc>https://example.com/blog/tag/green</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/blog/tag/blue</loc>
+        <loc>https://example.com/blog/tag/blue</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/campsites/usa/new-york</loc>
+        <loc>https://example.com/campsites/usa/new-york</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/campsites/usa/california</loc>
+        <loc>https://example.com/campsites/usa/california</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/campsites/canada/toronto</loc>
+        <loc>https://example.com/campsites/canada/toronto</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
     <url>
-        <loc>https://example/foo.pdf</loc>
+        <loc>https://example.com/foo.pdf</loc>
         <changefreq>daily</changefreq>
         <priority>0.7</priority>
     </url>
@@ -900,20 +706,43 @@ SELECT * FROM campsites WHERE LOWER(country) = LOWER(params.country) AND LOWER(s
 
 </details>
 
+## Migrating from v1 to v2
+
+- **Use the new, framework-specific import:**
+  - `import * as sitemap from 'super-sitemap/sveltekit'`, or
+  - `import * as sitemap from 'super-sitemap/tanstack-start'`
+- **`lang` was renamed to `locales`.**
+  - Use `locales: { default: 'en', alternates: ['de'] }`.
+- **Dynamic locale route params must be named `locale`.**
+  - SvelteKit: use `[[locale]]`, not `[[lang]]`.
+  - TanStack Start: use `{-$locale}`.
+- **`excludeRoutePatterns` now uses JavaScript regex literals, not strings.**
+  - E.g. Use `/^\/dashboard/`, not `"^/dashboard"`.
+- **`excludeRoutePatterns` now matches against valid `paramValues` keys.**
+  - route groups like `(authenticated)` cannot be matched against.
+- **`sampledUrls()` and `sampledPaths()` were removed.**
+  - Use [`getSamplePaths()`](#get-sample-paths) instead.
+
 ## Changelog
 
+- `2.0.5` - Fixed `paramValues` validation to allow empty arrays.
+- `2.0.0` - BREAKING: Added framework-specific adapters for SvelteKit and TanStack Start. See [Migrating from v1 to v2](#migrating-from-v1-to-v2).
+  - Public APIs now live at `super-sitemap/sveltekit` and `super-sitemap/tanstack-start`.
+  - The `lang` config option was renamed to `locales`; dynamic locale route params must be named `locale`.
+  - `excludeRoutePatterns` now accepts `RegExp` objects and matches normalized route keys.
+  - `sampledUrls()` and `sampledPaths()` were removed; use [`getSamplePaths()`](#get-sample-paths).
 - `1.0.11` - Remove all runtime dependencies!
-- `1.0.0` - BREAKING: `priority` renamed to `defaultPriority`, and `changefreq` renamed to `defaultChangefreq`. NON-BREAKING: Support for `paramValues` to contain either `string[]`, `string[][]`, or `ParamValueObj[]` values to allow per-path specification of `lastmod`, `changefreq`, and `priority`.
+- `1.0.0` - BREAKING: `priority` renamed to `defaultPriority`, and `changefreq` renamed to `defaultChangefreq`. NON-BREAKING: Support for `paramValues` to contain either `string[]`, `string[][]`, or `ParamValue[]` values to allow per-path specification of `lastmod`, `changefreq`, and `priority`.
 - `0.15.0` - BREAKING: Rename `excludePatterns` to `excludeRoutePatterns`.
 - `0.14.20` - Adds [processPaths() callback](#processpaths-callback).
-- `0.14.19` - Support `.md` and `.svx` route extensions for msdvex users.
+- `0.14.19` - Support `.md` and `.svx` route extensions for mdsvex users.
 - `0.14.17` - Support for param matchers (e.g. `[[lang=lang]]`) &
   required lang params (e.g. `[lang]`). Thanks @JadedBlueEyes & @epoxide!
 - `0.14.13` - Support route files named to allow [breaking out of a layout](https://kit.svelte.dev/docs/advanced-routing#advanced-layouts-breaking-out-of-layouts).
 - `0.14.12` - Adds [`i18n`](#i18n) support.
 - `0.14.11` - Adds [`optional params`](#optional-params) support.
 - `0.14.0` - Adds [`sitemap index`](#sitemap-index) support.
-- `0.13.0` - Adds [`sampledUrls()`](#sampled-urls) and [`sampledPaths()`](#sampled-paths).
+- `0.13.0` - Added legacy `sampledUrls()` and `sampledPaths()` utilities.
 - `0.12.0` - Adds config option to sort `'alpha'` or `false` (default).
 - `0.11.0` - BREAKING: Rename to `super-sitemap` on npm! 🚀
 - `0.10.0` - Adds ability to use unlimited dynamic params per route! 🎉
@@ -927,15 +756,43 @@ SELECT * FROM campsites WHERE LOWER(country) = LOWER(params.country) AND LOWER(s
 ```bash
 git clone https://github.com/jasongitmail/super-sitemap.git
 bun install
-# Then edit files in `/src/lib`
+bun run ready     # lint, format, typecheck, and tests
+```
+
+Runnable example apps live in `examples/sveltekit` and `examples/tanstack-start`.
+Each is a self-contained app that imports the library from source and serves as
+both an integration test and a dev playground:
+
+```bash
+cd examples/sveltekit   # or examples/tanstack-start
+bun install
+bun run test            # end-to-end sitemap tests against the real framework
+bun run dev             # browse the example, including /sitemap.xml
 ```
 
 ## Publishing
 
-A new version of this npm package is automatically published when the semver
-version within `package.json` is incremented.
+Run the interactive release helper:
+
+```bash
+bun run release
+```
+
+Choose the semver type with arrow keys. `patch` is selected by default.
+
+After publish, push the release commit and tag:
+
+```bash
+git push origin main --follow-tags
+```
+
+Confirm the published npm version:
+
+```bash
+npm view super-sitemap version time.modified dist-tags
+```
 
 ## Credits
 
 - Built by [x.com/@zkjason\_](https://twitter.com/zkjason_)
-- Made possible by [SvelteKit](https://kit.svelte.dev/) & [Svelte](https://svelte.dev/).
+- Made possible by [TanStack Start](https://tanstack.com/start) and [SvelteKit](https://kit.svelte.dev/).
